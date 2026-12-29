@@ -1,0 +1,35 @@
+name: Spark GPU job (memory overrun test)
+
+# a job that asks for 8 gb of gpu memory, to see the spark's 2 gb limit stop it.
+on:
+  push:
+    branches: [spark-job]
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal
+
+      - name: Build the memory test, and a "run" that asks it for 8 gb
+        run: |
+          mkdir out
+          cargo +stable build --locked --release --example gpumem
+          cp target/release/examples/gpumem out/gpumem
+          printf '#!/bin/sh\nGPUMEM_MB=8192 GPUMEM_HOLD=5 exec /job/gpumem\n' > out/run
+          ls -la out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spark-job
+          path: out/
+          retention-days: 3
