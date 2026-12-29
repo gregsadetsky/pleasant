@@ -1,0 +1,37 @@
+name: Spark GPU job
+
+# builds the test program for arm64 linux and leaves it as a bundle named spark-job. the recurse
+# sparks pick it up, run it on an nvidia gb10 and post the result on the commit as "Spark GPU".
+on:
+  push:
+    branches: [spark-job]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal
+
+      - name: Build the test program as a file named "run"
+        run: |
+          mkdir out
+          cargo +stable test --locked --lib --no-run --message-format=json \
+            | jq -r 'select(.executable != null) | .executable' \
+            | head -n 1 | xargs -I{} cp {} out/run
+          ls -la out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spark-job
+          path: out/
+          retention-days: 3
